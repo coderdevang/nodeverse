@@ -1,5 +1,5 @@
 // 📦 Imports
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -25,7 +25,9 @@ const getColor = (type) => {
 };
 
 // 🤖 AI Logic with Domino Effect Thinking (Updated: Using Puter AI API)
-const createAIChildren = async (text, parentId, setNodes, setEdges) => {
+const createAIChildren = async (text, parentId, setNodes, setEdges, abortSignal) => {
+  if (abortSignal.aborted) return;
+
   try {
     const res = await axios.post(
       'https://api.puter.com/v1/chat/completions',
@@ -52,7 +54,8 @@ Return only 3 outputs: one of each type.`
       {
         headers: {
           'Content-Type': 'application/json'
-        }
+        },
+        signal: abortSignal,
       }
     );
 
@@ -92,10 +95,14 @@ Return only 3 outputs: one of each type.`
 
     // Recursively expand each child one level deep
     for (const n of newNodes) {
-      await createAIChildren(n.data.label, n.id, setNodes, setEdges);
+      await createAIChildren(n.data.label, n.id, setNodes, setEdges, abortSignal);
     }
 
   } catch (err) {
+    if (axios.isCancel(err)) {
+      console.log('AI generation stopped by user.');
+      return;
+    }
     const errMsg = err.response?.data?.error?.message || err.message;
     alert(`❌ AI Error: ${errMsg}`);
     console.error('❌ Full error:', err.response?.data || err);
@@ -109,10 +116,24 @@ export default function App() {
   const [edges, setEdges] = useState(initialEdges);
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const abortControllerRef = useRef(null);
+
+  const handleStop = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!prompt.trim()) return;
     setLoading(true);
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+    const { signal } = abortControllerRef.current;
 
     const rootId = `${nodeId++}`;
     const rootNode = {
@@ -133,14 +154,19 @@ export default function App() {
     setNodes([rootNode]);
     setEdges([]);
 
-    await createAIChildren(prompt, rootId, setNodes, setEdges);
+    await createAIChildren(prompt, rootId, setNodes, setEdges, signal);
 
     setPrompt('');
     setLoading(false);
   };
 
   const onNodeClick = async (_event, node) => {
-    await createAIChildren(node.data.label, node.id, setNodes, setEdges);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+    const { signal } = abortControllerRef.current;
+    await createAIChildren(node.data.label, node.id, setNodes, setEdges, signal);
   };
 
   return (
@@ -188,14 +214,15 @@ export default function App() {
             {loading ? 'Thinking...' : 'Generate Node'}
           </button>
           <button
-            disabled
+            onClick={handleStop}
+            disabled={!loading}
             style={{
               padding: '10px',
-              backgroundColor: '#ff4d4d',
+              backgroundColor: loading ? '#ff4d4d' : '#555',
               color: '#fff',
               border: 'none',
               borderRadius: '8px',
-              cursor: 'not-allowed'
+              cursor: loading ? 'pointer' : 'not-allowed'
             }}
           >
             ⏹ Stop
