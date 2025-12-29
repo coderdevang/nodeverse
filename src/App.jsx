@@ -1,5 +1,5 @@
 // 📦 Imports
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -25,8 +25,9 @@ const getColor = (type) => {
 };
 
 // 🤖 AI Logic with Domino Effect Thinking (Updated: Using Puter AI API)
-const createAIChildren = async (text, parentId, setNodes, setEdges) => {
+const createAIChildren = async (text, parentId, setNodes, setEdges, stopGenerationRef) => {
   try {
+    if (stopGenerationRef.current) return;
     const res = await axios.post(
       'https://api.puter.com/v1/chat/completions',
       {
@@ -92,7 +93,8 @@ Return only 3 outputs: one of each type.`
 
     // Recursively expand each child one level deep
     for (const n of newNodes) {
-      await createAIChildren(n.data.label, n.id, setNodes, setEdges);
+      if (stopGenerationRef.current) break;
+      await createAIChildren(n.data.label, n.id, setNodes, setEdges, stopGenerationRef);
     }
 
   } catch (err) {
@@ -109,10 +111,12 @@ export default function App() {
   const [edges, setEdges] = useState(initialEdges);
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const stopGenerationRef = useRef(false);
 
   const handleSubmit = async () => {
     if (!prompt.trim()) return;
     setLoading(true);
+    stopGenerationRef.current = false;
 
     const rootId = `${nodeId++}`;
     const rootNode = {
@@ -133,14 +137,22 @@ export default function App() {
     setNodes([rootNode]);
     setEdges([]);
 
-    await createAIChildren(prompt, rootId, setNodes, setEdges);
+    await createAIChildren(prompt, rootId, setNodes, setEdges, stopGenerationRef);
 
     setPrompt('');
     setLoading(false);
   };
 
+  const handleStop = () => {
+    stopGenerationRef.current = true;
+    setLoading(false);
+  };
+
   const onNodeClick = async (_event, node) => {
-    await createAIChildren(node.data.label, node.id, setNodes, setEdges);
+    stopGenerationRef.current = false;
+    setLoading(true);
+    await createAIChildren(node.data.label, node.id, setNodes, setEdges, stopGenerationRef);
+    setLoading(false);
   };
 
   return (
@@ -176,26 +188,31 @@ export default function App() {
           />
           <button
             onClick={handleSubmit}
+            disabled={loading}
             style={{
               padding: '10px 20px',
               backgroundColor: '#00bcd4',
               color: 'white',
               border: 'none',
               borderRadius: '8px',
-              fontWeight: 'bold'
+              fontWeight: 'bold',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              opacity: loading ? 0.7 : 1,
             }}
           >
             {loading ? 'Thinking...' : 'Generate Node'}
           </button>
           <button
-            disabled
+            onClick={handleStop}
+            disabled={!loading}
             style={{
               padding: '10px',
               backgroundColor: '#ff4d4d',
               color: '#fff',
               border: 'none',
               borderRadius: '8px',
-              cursor: 'not-allowed'
+              cursor: !loading ? 'not-allowed' : 'pointer',
+              opacity: !loading ? 0.7 : 1,
             }}
           >
             ⏹ Stop
