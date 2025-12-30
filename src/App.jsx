@@ -9,6 +9,8 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import axios from 'axios';
+import html2canvas from 'html2canvas';
+import { saveAs } from 'file-saver';
 
 // 🧠 Initial State & Helpers
 const initialNodes = [];
@@ -155,6 +157,17 @@ export default function App() {
     setLoading(false);
   };
 
+  const handleExport = () => {
+    const reactflowWrapper = document.querySelector('.react-flow');
+    if (reactflowWrapper) {
+      html2canvas(reactflowWrapper).then((canvas) => {
+        canvas.toBlob((blob) => {
+          saveAs(blob, 'mind-map.png');
+        });
+      });
+    }
+  };
+
   return (
     <div style={{ height: '100vh', width: '100vw', backgroundColor: '#111', display: 'flex', flexDirection: 'column' }}>
       {/* 🔝 Header */}
@@ -217,12 +230,27 @@ export default function App() {
           >
             ⏹ Stop
           </button>
+          <button
+            onClick={handleExport}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#4CAF50',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+          >
+            Export as PNG
+          </button>
         </div>
       </div>
 
       {/* 🧠 ReactFlow Canvas */}
       <div style={{ flexGrow: 1 }}>
         <ReactFlow
+          className="react-flow"
           nodes={nodes}
           edges={edges}
           onNodesChange={(changes) => setNodes((nds) => applyNodeChanges(changes, nds))}
