@@ -9,6 +9,8 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import axios from 'axios';
+import html2canvas from 'html2canvas';
+import { saveAs } from 'file-saver';
 
 // 🧠 Initial State & Helpers
 const initialNodes = [];
@@ -112,6 +114,17 @@ export default function App() {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const stopGenerationRef = useRef(false);
+  const reactFlowWrapper = useRef(null);
+
+  const handleExport = () => {
+    if (reactFlowWrapper.current) {
+      html2canvas(reactFlowWrapper.current).then((canvas) => {
+        canvas.toBlob((blob) => {
+          saveAs(blob, 'mind-map.png');
+        });
+      });
+    }
+  };
 
   const handleSubmit = async () => {
     if (!prompt.trim()) return;
@@ -217,11 +230,25 @@ export default function App() {
           >
             ⏹ Stop
           </button>
+          <button
+            onClick={handleExport}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#4CAF50',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+          >
+            Export
+          </button>
         </div>
       </div>
 
       {/* 🧠 ReactFlow Canvas */}
-      <div style={{ flexGrow: 1 }}>
+      <div style={{ flexGrow: 1 }} ref={reactFlowWrapper}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
