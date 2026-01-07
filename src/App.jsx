@@ -1,5 +1,5 @@
 // 📦 Imports
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -17,6 +17,18 @@ const initialNodes = [];
 const initialEdges = [];
 let nodeId = 1;
 
+const DEFAULT_SYSTEM_PROMPT = `You are an expert in cause-and-effect analysis.
+
+Given a news headline or event, break it down into a chain of consequences, like a domino effect.
+
+Each node must:
+- Be short (max 15 words)
+- Represent one specific consequence
+- Be categorized as either: 'positive', 'neutral', or 'negative'
+- Be logically linked to the prompt
+
+Return only 3 outputs: one of each type.`;
+
 const getColor = (type) => {
   switch (type) {
     case 'positive': return '#00c853';
@@ -27,7 +39,7 @@ const getColor = (type) => {
 };
 
 // 🤖 AI Logic with Domino Effect Thinking (Updated: Using Puter AI API)
-const createAIChildren = async (text, parentId, setNodes, setEdges, stopGenerationRef) => {
+const createAIChildren = async (text, parentId, setNodes, setEdges, stopGenerationRef, systemPrompt) => {
   try {
     if (stopGenerationRef.current) return;
     const res = await axios.post(
@@ -37,17 +49,7 @@ const createAIChildren = async (text, parentId, setNodes, setEdges, stopGenerati
         messages: [
           {
             role: 'system',
-            content: `You are an expert in cause-and-effect analysis.
-
-Given a news headline or event, break it down into a chain of consequences, like a domino effect.
-
-Each node must:
-- Be short (max 15 words)
-- Represent one specific consequence
-- Be categorized as either: 'positive', 'neutral', or 'negative'
-- Be logically linked to the prompt
-
-Return only 3 outputs: one of each type.`
+            content: systemPrompt,
           },
           { role: 'user', content: text }
         ]
@@ -96,7 +98,7 @@ Return only 3 outputs: one of each type.`
     // Recursively expand each child one level deep
     for (const n of newNodes) {
       if (stopGenerationRef.current) break;
-      await createAIChildren(n.data.label, n.id, setNodes, setEdges, stopGenerationRef);
+      await createAIChildren(n.data.label, n.id, setNodes, setEdges, stopGenerationRef, systemPrompt);
     }
 
   } catch (err) {
@@ -113,8 +115,30 @@ export default function App() {
   const [edges, setEdges] = useState(initialEdges);
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
+  const [tempSystemPrompt, setTempSystemPrompt] = useState(systemPrompt);
   const stopGenerationRef = useRef(false);
   const reactFlowWrapper = useRef(null);
+
+  useEffect(() => {
+    const savedPrompt = localStorage.getItem('customSystemPrompt');
+    if (savedPrompt) {
+      setSystemPrompt(savedPrompt);
+      setTempSystemPrompt(savedPrompt);
+    }
+  }, []);
+
+  const handleSaveSettings = () => {
+    setSystemPrompt(tempSystemPrompt);
+    localStorage.setItem('customSystemPrompt', tempSystemPrompt);
+    setIsSettingsOpen(false);
+  };
+
+  const handleCancelSettings = () => {
+    setTempSystemPrompt(systemPrompt);
+    setIsSettingsOpen(false);
+  };
 
   const handleExport = () => {
     if (reactFlowWrapper.current) {
@@ -150,7 +174,7 @@ export default function App() {
     setNodes([rootNode]);
     setEdges([]);
 
-    await createAIChildren(prompt, rootId, setNodes, setEdges, stopGenerationRef);
+    await createAIChildren(prompt, rootId, setNodes, setEdges, stopGenerationRef, systemPrompt);
 
     setPrompt('');
     setLoading(false);
@@ -164,7 +188,7 @@ export default function App() {
   const onNodeClick = async (_event, node) => {
     stopGenerationRef.current = false;
     setLoading(true);
-    await createAIChildren(node.data.label, node.id, setNodes, setEdges, stopGenerationRef);
+    await createAIChildren(node.data.label, node.id, setNodes, setEdges, stopGenerationRef, systemPrompt);
     setLoading(false);
   };
 
@@ -246,8 +270,97 @@ export default function App() {
           >
             Export as PNG
           </button>
+          <button
+            onClick={() => {
+              setTempSystemPrompt(systemPrompt);
+              setIsSettingsOpen(true);
+            }}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#6c757d',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+          >
+            Settings
+          </button>
         </div>
       </div>
+
+      {isSettingsOpen && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 1000,
+        }}>
+          <div style={{
+            backgroundColor: '#333',
+            padding: '2rem',
+            borderRadius: '12px',
+            width: '50%',
+            maxWidth: '600px',
+            color: '#fff',
+          }}>
+            <h3 style={{ marginTop: 0 }}>Settings</h3>
+            <p>You can customize the AI's instructions here.</p>
+            <textarea
+              value={tempSystemPrompt}
+              onChange={(e) => setTempSystemPrompt(e.target.value)}
+              style={{
+                width: '100%',
+                height: '200px',
+                backgroundColor: '#222',
+                color: '#fff',
+                border: '1px solid #555',
+                borderRadius: '8px',
+                padding: '10px',
+                fontSize: '14px',
+                fontFamily: 'monospace',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem', marginTop: '1rem' }}>
+              <button
+                onClick={handleCancelSettings}
+                style={{
+                  padding: '10px 20px',
+                  backgroundColor: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+  borderRadius: '8px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveSettings}
+                style={{
+                  padding: '10px 20px',
+                  backgroundColor: '#00bcd4',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                }}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 🧠 ReactFlow Canvas */}
       <div style={{ flexGrow: 1 }} ref={reactFlowWrapper}>
