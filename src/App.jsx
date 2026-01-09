@@ -11,6 +11,7 @@ import 'reactflow/dist/style.css';
 import axios from 'axios';
 import html2canvas from 'html2canvas';
 import { saveAs } from 'file-saver';
+import SettingsModal from './SettingsModal';
 
 // 🧠 Initial State & Helpers
 const initialNodes = [];
@@ -27,17 +28,7 @@ const getColor = (type) => {
 };
 
 // 🤖 AI Logic with Domino Effect Thinking (Updated: Using Puter AI API)
-const createAIChildren = async (text, parentId, setNodes, setEdges, stopGenerationRef) => {
-  try {
-    if (stopGenerationRef.current) return;
-    const res = await axios.post(
-      'https://api.puter.com/v1/chat/completions',
-      {
-        model: 'gpt-3.5-turbo',
-        messages: [
-          {
-            role: 'system',
-            content: `You are an expert in cause-and-effect analysis.
+const defaultSystemPrompt = `You are an expert in cause-and-effect analysis.
 
 Given a news headline or event, break it down into a chain of consequences, like a domino effect.
 
@@ -47,7 +38,23 @@ Each node must:
 - Be categorized as either: 'positive', 'neutral', or 'negative'
 - Be logically linked to the prompt
 
-Return only 3 outputs: one of each type.`
+Return only 3 outputs: one of each type.`;
+
+const createAIChildren = async (text, parentId, setNodes, setEdges, stopGenerationRef) => {
+  try {
+    if (stopGenerationRef.current) return;
+
+    const systemPrompt =
+      localStorage.getItem('aiSystemPrompt') || defaultSystemPrompt;
+
+    const res = await axios.post(
+      'https://api.puter.com/v1/chat/completions',
+      {
+        model: 'gpt-3.5-turbo',
+        messages: [
+          {
+            role: 'system',
+            content: systemPrompt,
           },
           { role: 'user', content: text }
         ]
@@ -113,6 +120,7 @@ export default function App() {
   const [edges, setEdges] = useState(initialEdges);
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const stopGenerationRef = useRef(false);
   const reactFlowWrapper = useRef(null);
 
@@ -166,6 +174,11 @@ export default function App() {
     setLoading(true);
     await createAIChildren(node.data.label, node.id, setNodes, setEdges, stopGenerationRef);
     setLoading(false);
+  };
+
+  const handleSaveSettings = (newPrompt) => {
+    localStorage.setItem('aiSystemPrompt', newPrompt);
+    // Optionally, you could provide feedback to the user here
   };
 
   return (
@@ -246,6 +259,20 @@ export default function App() {
           >
             Export as PNG
           </button>
+          <button
+            onClick={() => setIsSettingsModalOpen(true)}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#6c757d',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+            }}
+          >
+            Settings
+          </button>
         </div>
       </div>
 
@@ -265,6 +292,12 @@ export default function App() {
           <Background variant="dots" gap={12} size={1} />
         </ReactFlow>
       </div>
+       <SettingsModal
+        isOpen={isSettingsModalOpen}
+        onClose={() => setIsSettingsModalOpen(false)}
+        onSave={handleSaveSettings}
+        defaultPrompt={defaultSystemPrompt}
+      />
     </div>
   );
 }
