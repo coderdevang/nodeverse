@@ -161,6 +161,11 @@ export default function App() {
     setLoading(false);
   };
 
+  const handleClear = () => {
+    setNodes(initialNodes);
+    setEdges(initialEdges);
+  };
+
   const onNodeClick = async (_event, node) => {
     stopGenerationRef.current = false;
     setLoading(true);
@@ -245,6 +250,22 @@ export default function App() {
             }}
           >
             Export as PNG
+          </button>
+          <button
+            onClick={handleClear}
+            disabled={loading || nodes.length === 0}
+            style={{
+              padding: '10px 20px',
+              backgroundColor: '#f44336',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 'bold',
+              cursor: loading || nodes.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: loading || nodes.length === 0 ? 0.7 : 1,
+            }}
+          >
+            Clear
           </button>
         </div>
       </div>
