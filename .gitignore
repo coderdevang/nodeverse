@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Test runner directories
+/coverage
+/.nyc_output
+
+# Test artifacts
+/tests/__pycache__
+__pycache__/
