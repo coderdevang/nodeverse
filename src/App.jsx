@@ -161,6 +161,13 @@ export default function App() {
     setLoading(false);
   };
 
+  const handleClear = () => {
+    if (window.confirm('Are you sure you want to clear the mind map?')) {
+      setNodes(initialNodes);
+      setEdges(initialEdges);
+    }
+  };
+
   const onNodeClick = async (_event, node) => {
     stopGenerationRef.current = false;
     setLoading(true);
@@ -245,6 +252,13 @@ export default function App() {
             }}
           >
             Export as PNG
+          </button>
+          <button
+            onClick={handleClear}
+            disabled={loading || nodes.length === 0}
+            className="clear-button"
+          >
+            Clear
           </button>
         </div>
       </div>
